@@ -577,6 +577,10 @@ section { padding: 4.5rem 0; }
 }
 .event-row h3 { margin: 0; font-size: 1.05rem; }
 .event-row p { margin: 0.15rem 0 0; color: var(--muted); font-size: 0.9rem; }
+.event-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; justify-content: flex-end; }
+.event-row.is-cancelled h3 { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.event-row.is-cancelled .event-reason { color: var(--ink); font-weight: 650; }
+.tag.tag-cancelled { background: #eba4a4; color: var(--ink); }
 .tag {
   font-size: 0.72rem;
   letter-spacing: 0.1em;

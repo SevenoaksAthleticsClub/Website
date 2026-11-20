@@ -101,11 +101,13 @@
     const iTitle = col(["title"]);
     const iDetail = col(["detail"]);
     const iHref = col(["href", "url", "link", "entry"]);
+    const iStatus = col(["status", "cancelled"]);
     if (iDate < 0 || iLabel < 0 || iTitle < 0) return [];
     return table
       .slice(1)
       .map((cells, order) => {
         const label = String(cells[iLabel] || "").trim();
+        const status = statusOf(iStatus >= 0 ? cells[iStatus] : "");
         return {
           order: order,
           date: toIso(cells[iDate]),
@@ -113,7 +115,9 @@
           slug: slug(label),
           title: String(cells[iTitle] || "").trim(),
           detail: iDetail >= 0 ? String(cells[iDetail] || "").trim() : "",
-          href: iHref >= 0 ? String(cells[iHref] || "").trim() : ""
+          href: iHref >= 0 ? String(cells[iHref] || "").trim() : "",
+          cancelled: status.cancelled,
+          reason: status.reason
         };
       })
       .filter((ev) => ev.date && ev.title && ev.label);
@@ -127,10 +131,12 @@
     const iTitle = idx("title");
     const iDetail = idx("detail");
     const iHref = ["href", "url", "link", "entry"].map(idx).find((i) => i >= 0);
+    const iStatus = idx("status") >= 0 ? idx("status") : idx("cancelled");
     return (table.rows || [])
       .map((row, order) => {
         const c = row.c || [];
         const label = cellValue(c[iLabel]).trim();
+        const status = statusOf(iStatus >= 0 ? cellValue(c[iStatus]) : "");
         return {
           order: order,
           date: toIso(cellValue(c[iDate])),
@@ -138,7 +144,9 @@
           slug: slug(label),
           title: cellValue(c[iTitle]).trim(),
           detail: cellValue(c[iDetail]).trim(),
-          href: iHref >= 0 ? cellValue(c[iHref]).trim() : ""
+          href: iHref >= 0 ? cellValue(c[iHref]).trim() : "",
+          cancelled: status.cancelled,
+          reason: status.reason
         };
       })
       .filter((ev) => ev.date && ev.title && ev.label);
@@ -199,9 +207,18 @@
     return top >= 0.5 && best ? safeUrl(best.url) : "";
   }
 
+  function statusOf(raw) {
+    const text = String(raw || "").trim();
+    const cancelled = /cancel/i.test(text);
+    const reason = cancelled
+      ? text.replace(/cancelled/ig, "").replace(/^[\s:–—\-.,]+/, "").replace(/[\s:–—\-.,]+$/, "").trim()
+      : "";
+    return { cancelled: cancelled, reason: reason };
+  }
+
   function attachLinks() {
     EVENTS.forEach((ev) => {
-      ev.href = safeUrl(ev.href) || findEntryUrl(ev);
+      ev.href = ev.cancelled ? "" : safeUrl(ev.href) || findEntryUrl(ev);
     });
   }
 
@@ -269,16 +286,22 @@
   }
 
   function eventRowHtml(ev) {
-    const heading = ev.href
+    const heading = !ev.cancelled && ev.href
       ? `<h3><a href="${escapeHtml(ev.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(ev.title)}</a></h3>`
       : `<h3>${escapeHtml(ev.title)}</h3>`;
-    return `<article class="event-row">
+    const reason = ev.reason ? `<p class="event-reason">${escapeHtml(ev.reason)}</p>` : "";
+    const cancelledTag = ev.cancelled ? `<span class="tag tag-cancelled">Cancelled</span>` : "";
+    return `<article class="event-row${ev.cancelled ? " is-cancelled" : ""}">
           <div class="date">${formatDay(ev.date)}</div>
           <div>
             ${heading}
             <p>${escapeHtml(ev.detail)}</p>
+            ${reason}
           </div>
-          <span class="tag series-${escapeHtml(filterKey(ev.label))}">${escapeHtml(isHomeLabel(ev.label) ? "Home" : ev.label)}</span>
+          <div class="event-tags">
+            <span class="tag series-${escapeHtml(filterKey(ev.label))}">${escapeHtml(isHomeLabel(ev.label) ? "Home" : ev.label)}</span>
+            ${cancelledTag}
+          </div>
         </article>`;
   }
 
